@@ -1,0 +1,121 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  *, *::before, *::after { @apply box-border; }
+  html { @apply scroll-smooth; }
+  body {
+    @apply bg-dark-900 text-dark-50 font-sans antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  ::selection { @apply bg-primary-700/50 text-white; }
+  ::-webkit-scrollbar { @apply w-1.5 h-1.5; }
+  ::-webkit-scrollbar-track { @apply bg-dark-800; }
+  ::-webkit-scrollbar-thumb { @apply bg-dark-500 rounded-full; }
+  ::-webkit-scrollbar-thumb:hover { @apply bg-dark-400; }
+}
+
+@layer components {
+  /* ── Glassmorphism ── */
+  .glass {
+    @apply bg-dark-700/60 backdrop-blur-xl;
+  }
+
+  /* ── Cards ── */
+  .card {
+    @apply glass rounded-xl p-5 border border-dark-400/60
+           transition-all duration-200;
+  }
+  .card-hover {
+    @apply card hover:border-primary-700/50 hover:shadow-lg
+           hover:shadow-primary-900/20 hover:-translate-y-0.5 cursor-pointer;
+  }
+
+  /* ── Buttons ── */
+  .btn-primary {
+    @apply px-4 py-2.5 rounded-lg bg-primary-600 hover:bg-primary-500
+           text-white text-sm font-medium transition-all duration-150
+           shadow-lg shadow-primary-900/30 hover:shadow-primary-900/50
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-secondary {
+    @apply px-4 py-2.5 rounded-lg bg-dark-600 hover:bg-dark-500
+           text-dark-100 hover:text-white text-sm font-medium
+           border border-dark-400 hover:border-dark-300
+           transition-all duration-150;
+  }
+
+  /* ── Inputs ── */
+  .input {
+    @apply w-full px-3.5 py-2.5 rounded-lg
+           bg-dark-700 border border-dark-500
+           text-dark-50 placeholder-dark-400 text-sm
+           focus:outline-none focus:ring-2 focus:ring-primary-600/60
+           focus:border-primary-600 transition-all duration-150;
+  }
+  .label {
+    @apply block text-xs font-medium text-dark-200 mb-1.5 uppercase tracking-wider;
+  }
+
+  /* ── Status Badges ── */
+  .badge-base {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border;
+  }
+  .badge-pending {
+    @apply badge-base bg-yellow-900/30 text-yellow-300 border-yellow-700/40;
+  }
+  .badge-processing {
+    @apply badge-base bg-blue-900/30 text-blue-300 border-blue-700/40;
+  }
+  .badge-completed {
+    @apply badge-base bg-green-900/30 text-green-300 border-green-700/40;
+  }
+  .badge-failed {
+    @apply badge-base bg-red-900/30 text-red-300 border-red-700/40;
+  }
+
+  /* ── Result Severity Badges ── */
+  .badge-critical {
+    @apply badge-base bg-red-900/30 text-red-300 border-red-700/40;
+  }
+  .badge-warning {
+    @apply badge-base bg-orange-900/30 text-orange-300 border-orange-700/40;
+  }
+  .badge-info {
+    @apply badge-base bg-sky-900/30 text-sky-300 border-sky-700/40;
+  }
+
+  /* ── Text gradient ── */
+  .text-gradient {
+    @apply bg-gradient-to-r from-primary-400 to-blue-400 bg-clip-text text-transparent;
+  }
+}
+
+@layer utilities {
+  /* ── Animations ── */
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulse-slow {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.5; }
+  }
+
+  .animate-fade-in   { animation: fade-in  0.3s ease forwards; }
+  .animate-slide-up  { animation: slide-up 0.4s ease forwards; }
+  .animate-pulse-slow{ animation: pulse-slow 2s ease-in-out infinite; }
+
+  .bg-gradient-radial {
+    background-image: radial-gradient(ellipse at center, var(--tw-gradient-from), var(--tw-gradient-to));
+  }
+
+  .font-mono { font-family: 'JetBrains Mono', monospace; }
+  .font-sans { font-family: 'Inter', sans-serif; }
+}

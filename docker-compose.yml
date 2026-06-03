@@ -1,0 +1,69 @@
+version: '3.9'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: codesense-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-rootpass}
+      MYSQL_DATABASE: codesense
+      MYSQL_USER: ${DB_USERNAME:-codesense}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-rootpass}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - codesense-net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: codesense-backend
+    restart: unless-stopped
+    environment:
+      DB_HOST: mysql
+      DB_USERNAME: ${DB_USERNAME:-codesense}
+      DB_PASSWORD: ${DB_PASSWORD:-rootpass}
+      JWT_SECRET: ${JWT_SECRET:-changeme_secret_key_min_32_chars_long}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      GITHUB_TOKEN: ${GITHUB_TOKEN}
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - codesense-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: codesense-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - codesense-net
+
+volumes:
+  mysql-data:
+
+networks:
+  codesense-net:
+    driver: bridge
