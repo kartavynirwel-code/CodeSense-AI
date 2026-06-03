@@ -7,6 +7,8 @@
 //   AWS_SECRET_ACCESS_KEY   (Secret text)
 //   AWS_ACCOUNT_ID          (Secret text)
 //   GH_PAT                  (Secret text – GitHub Personal Access Token)
+//   ARGOCD_SERVER           (Secret text – e.g. argocd.example.com or IP)
+//   ARGOCD_AUTH_TOKEN       (Secret text – ArgoCD API token for jenkins-bot SA)
 //
 // Required Jenkins Plugins:
 //   Pipeline, Git, Docker Pipeline, AWS Steps, Credentials Binding
@@ -164,6 +166,48 @@ pipeline {
                             echo "No manifest changes to commit."
                         fi
                     """
+                }
+            }
+        }
+
+        // ── 6. ArgoCD Sync ───────────────────────────────────────────────────
+        stage('ArgoCD Sync') {
+            // Trigger an immediate sync after manifests are committed to Git.
+            // ArgoCD automated-sync will also pick it up within ~3 min,
+            // but this step makes the deploy instant and surfaces errors early.
+            when {
+                branch 'main'
+            }
+            steps {
+                withCredentials([
+                    string(credentialsId: 'ARGOCD_SERVER',     variable: 'ARGOCD_SERVER'),
+                    string(credentialsId: 'ARGOCD_AUTH_TOKEN', variable: 'ARGOCD_AUTH_TOKEN')
+                ]) {
+                    sh '''
+                        # ── Download ArgoCD CLI if not cached on the agent ──
+                        if ! command -v argocd &> /dev/null; then
+                            curl -sSL -o /usr/local/bin/argocd \\
+                                https://github.com/argoproj/argo-cd/releases/latest/download/argocd-linux-amd64
+                            chmod +x /usr/local/bin/argocd
+                        fi
+
+                        # ── Login using the API token (no password prompt) ──
+                        argocd login "${ARGOCD_SERVER}" \\
+                            --auth-token "${ARGOCD_AUTH_TOKEN}" \\
+                            --grpc-web \\
+                            --insecure
+
+                        # ── Sync the application and wait for it to be healthy ──
+                        argocd app sync codesense-ai \\
+                            --grpc-web \\
+                            --prune \\
+                            --force
+
+                        argocd app wait codesense-ai \\
+                            --grpc-web \\
+                            --health \\
+                            --timeout 300
+                    '''
                 }
             }
         }

@@ -53,7 +53,8 @@ codesense-ai/
 │   ├── ingress.yaml
 │   └── monitoring.yaml
 ├── argocd/           GitOps config
-│   └── application.yaml
+│   ├── application.yaml          ArgoCD Application CR
+│   └── argocd-jenkins-rbac.yaml  Jenkins bot RBAC
 └── Jenkinsfile       Jenkins CI/CD pipeline
 ```
 
@@ -61,12 +62,14 @@ codesense-ai/
 
 Add these in **Manage Jenkins → Credentials → Global** as *Secret text*:
 
-| Credential ID           | Description                       |
-|-------------------------|-----------------------------------|
-| `AWS_ACCESS_KEY_ID`     | AWS IAM key with ECR/EKS access   |
-| `AWS_SECRET_ACCESS_KEY` | AWS IAM secret                    |
-| `AWS_ACCOUNT_ID`        | Your 12-digit AWS account ID      |
-| `GH_PAT`                | GitHub PAT for manifest commits   |
+| Credential ID           | Description                              |
+|-------------------------|------------------------------------------|
+| `AWS_ACCESS_KEY_ID`     | AWS IAM key with ECR/EKS access          |
+| `AWS_SECRET_ACCESS_KEY` | AWS IAM secret                           |
+| `AWS_ACCOUNT_ID`        | Your 12-digit AWS account ID             |
+| `GH_PAT`                | GitHub PAT for manifest commits          |
+| `ARGOCD_SERVER`         | ArgoCD server hostname/IP (no `https://`)|
+| `ARGOCD_AUTH_TOKEN`     | ArgoCD API token for `jenkins-bot` SA    |
 
 ### Required Jenkins Plugins
 
@@ -76,6 +79,46 @@ Add these in **Manage Jenkins → Credentials → Global** as *Secret text*:
 - **NodeJS** (configure a `NodeJS-20` tool installation)
 - **Credentials Binding** (inject secrets into steps)
 - **AWS Steps** (optional, for ECR auth via `withAWS`)
+
+## ArgoCD Setup
+
+### 1. Install ArgoCD on EKS
+```bash
+kubectl create namespace argocd
+kubectl apply -n argocd \
+  -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+```
+
+### 2. Apply the Application manifest
+```bash
+# Update repoURL in argocd/application.yaml first!
+kubectl apply -f argocd/application.yaml
+```
+
+### 3. Create the Jenkins bot account & get its token
+```bash
+# Patch ArgoCD ConfigMap to add jenkins-bot account
+kubectl -n argocd patch configmap argocd-cm --patch '
+data:
+  accounts.jenkins-bot: apiKey
+'
+
+# Apply the RBAC policy
+kubectl apply -f argocd/argocd-jenkins-rbac.yaml
+
+# Generate API token for Jenkins
+argocd account generate-token --account jenkins-bot
+# └→ Copy this token → add as ARGOCD_AUTH_TOKEN secret in Jenkins
+```
+
+### 4. CI/CD Flow (Jenkins → ECR → ArgoCD)
+```
+Push to main
+  └→ Jenkins: test → build & push images to ECR
+       └→ Jenkins: patch k8s/ manifests → git push
+            └→ Jenkins: argocd app sync codesense-ai
+                 └→ ArgoCD: pulls updated manifests → deploys to EKS
+```
 
 ## API Endpoints
 

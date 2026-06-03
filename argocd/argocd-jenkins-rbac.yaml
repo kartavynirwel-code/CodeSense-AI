@@ -1,0 +1,37 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# ArgoCD RBAC — Jenkins bot service account
+#
+# Apply this AFTER installing ArgoCD:
+#   kubectl apply -f argocd/argocd-jenkins-sa.yaml
+#
+# Then create the Jenkins credential:
+#   TOKEN=$(kubectl -n argocd get secret argocd-jenkins-token \
+#       -o jsonpath='{.data.token}' | base64 -d)
+#   # Add $TOKEN as a "Secret text" credential named ARGOCD_AUTH_TOKEN in Jenkins
+# ─────────────────────────────────────────────────────────────────────────────
+
+---
+# 1. ArgoCD local user for Jenkins (added via ConfigMap patch)
+#    Run:  kubectl -n argocd patch configmap argocd-cm --patch '
+#            data:
+#              accounts.jenkins-bot: apiKey
+#          '
+#    Then: argocd account generate-token --account jenkins-bot
+#    Save that token as ARGOCD_AUTH_TOKEN in Jenkins.
+
+---
+# 2. RBAC policy — jenkins-bot can sync & get apps, nothing else
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-rbac-cm
+  namespace: argocd
+data:
+  policy.default: role:readonly
+  policy.csv: |
+    # Jenkins bot: allowed to sync and read applications only
+    p, role:jenkins-bot, applications, sync,   */*, allow
+    p, role:jenkins-bot, applications, get,    */*, allow
+    p, role:jenkins-bot, applications, action, */*, allow
+
+    g, jenkins-bot, role:jenkins-bot

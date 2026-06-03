@@ -3,27 +3,60 @@ kind: Application
 metadata:
   name: codesense-ai
   namespace: argocd
+  # Automatically delete all managed resources when this Application is deleted
   finalizers:
     - resources-finalizer.argocd.argoproj.io
+  annotations:
+    # Slack / webhook notifications (requires ArgoCD Notifications controller)
+    notifications.argoproj.io/subscribe.on-sync-succeeded.slack: deployments
+    notifications.argoproj.io/subscribe.on-sync-failed.slack: deployments
+    notifications.argoproj.io/subscribe.on-health-degraded.slack: deployments
 spec:
   project: default
+
+  # ── Source: Git repo that Jenkins pushes updated image tags to ──────────────
   source:
-    repoURL: https://github.com/YOUR_ORG/codesense-ai
+    repoURL: https://github.com/YOUR_ORG/codesense-ai   # ← replace with your repo
     targetRevision: main
     path: k8s
+
+  # ── Destination: in-cluster codesense namespace ──────────────────────────────
   destination:
     server: https://kubernetes.default.svc
     namespace: codesense
+
+  # ── Sync policy ──────────────────────────────────────────────────────────────
   syncPolicy:
     automated:
-      prune: true
-      selfHeal: true
+      prune: true       # Remove resources no longer in Git
+      selfHeal: true    # Re-apply if someone manually changes cluster state
     syncOptions:
       - CreateNamespace=true
       - PrunePropagationPolicy=foreground
+      - RespectIgnoreDifferences=true   # Honour ignoreDifferences below
+      - ApplyOutOfSyncOnly=true         # Only sync resources that differ
     retry:
       limit: 5
       backoff:
         duration: 5s
         factor: 2
         maxDuration: 3m
+
+  # ── Ignore fields that change at runtime (avoids noise in diff) ──────────────
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas           # HPA manages replicas at runtime
+    - group: ""
+      kind: Secret
+      jsonPointers:
+        - /data                    # Secrets managed by external-secrets / Vault
+
+  # ── Custom health checks ─────────────────────────────────────────────────────
+  # (ArgoCD has built-in checks for Deployment/StatefulSet; these are extras)
+  info:
+    - name: "Jenkins CI"
+      value: "https://jenkins.codesense.ai/job/codesense-ai"
+    - name: "Grafana Dashboard"
+      value: "https://grafana.codesense.ai/d/codesense"
