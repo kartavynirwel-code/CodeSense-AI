@@ -15,7 +15,7 @@ CodeSense AI automatically analyzes GitHub Pull Requests using GPT-4 and surface
 | Frontend    | React 18, Vite, Tailwind CSS            |
 | Container   | Docker, Docker Compose                  |
 | K8s         | EKS, nginx Ingress, cert-manager        |
-| CI/CD       | GitHub Actions → ECR → ArgoCD (GitOps) |
+| CI/CD       | Jenkins → ECR → ArgoCD (GitOps)         |
 | Monitoring  | Prometheus + Grafana                    |
 
 ## Quick Start (Docker Compose)
@@ -54,18 +54,28 @@ codesense-ai/
 │   └── monitoring.yaml
 ├── argocd/           GitOps config
 │   └── application.yaml
-└── .github/workflows/
-    └── ci.yaml       CI/CD pipeline
+└── Jenkinsfile       Jenkins CI/CD pipeline
 ```
 
-## Required GitHub Actions Secrets
+## Required Jenkins Credentials
 
-| Secret              | Description                       |
-|---------------------|-----------------------------------|
-| `AWS_ACCESS_KEY_ID` | AWS IAM key with ECR/EKS access   |
-| `AWS_SECRET_ACCESS_KEY` | AWS IAM secret               |
-| `AWS_ACCOUNT_ID`    | Your 12-digit AWS account ID      |
-| `GH_PAT`            | GitHub PAT for manifest updates   |
+Add these in **Manage Jenkins → Credentials → Global** as *Secret text*:
+
+| Credential ID           | Description                       |
+|-------------------------|-----------------------------------|
+| `AWS_ACCESS_KEY_ID`     | AWS IAM key with ECR/EKS access   |
+| `AWS_SECRET_ACCESS_KEY` | AWS IAM secret                    |
+| `AWS_ACCOUNT_ID`        | Your 12-digit AWS account ID      |
+| `GH_PAT`                | GitHub PAT for manifest commits   |
+
+### Required Jenkins Plugins
+
+- **Pipeline** (Declarative Pipeline support)
+- **Git** (SCM checkout)
+- **Docker Pipeline** (Docker build/push steps)
+- **NodeJS** (configure a `NodeJS-20` tool installation)
+- **Credentials Binding** (inject secrets into steps)
+- **AWS Steps** (optional, for ECR auth via `withAWS`)
 
 ## API Endpoints
 
